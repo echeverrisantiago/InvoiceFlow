@@ -64,6 +64,17 @@ reduce el trabajo manual y que el contador pagaría por el producto.
 | Selector “Todas” | Suma las facturas de todas las empresas | ☐ |
 | Exportar Excel con una empresa activa | Solo exporta esa empresa | ☐ |
 
+## Herramientas de prueba
+
+- `scripts/generate-demo-invoices.mjs`: genera 2 PDF por empresa y los envía por
+  SendGrid al correo conectado (`--send` + `SEND_DEMO=1`).
+- `scripts/demo-random-companies.mjs`: crea 3 empresas aleatorias y reasigna
+  facturas existentes; guarda un backup JSON antes de tocar nada.
+- `scripts/rollback-demo-assignments.mjs`: restaura la asignación original desde
+  el backup y elimina las empresas demo que queden sin facturas.
+- `scripts/pilot-simulate.mjs`: simulación técnica con organización temporal.
+- `scripts/pilot-report.mjs`: reporte de métricas de una organización real.
+
 ## Métricas
 
 El reporte se genera con:
