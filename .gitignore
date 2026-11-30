@@ -44,3 +44,6 @@ docs/validacion/piloto-e7-report.md
 
 # backups de demos/pilotos (datos reales)
 /backups
+
+# PDFs generados para la prueba de correo
+/demo-invoices
