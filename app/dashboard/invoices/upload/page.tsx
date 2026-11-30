@@ -1,21 +1,32 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useDropzone } from 'react-dropzone';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
 import { Upload, FileText, Loader2, CheckCircle2 } from 'lucide-react';
 import { useOrganization } from '@/lib/organization-context';
+import { EXTRA_INVOICE_PRICE } from '@/types';
 
 export default function UploadInvoicePage() {
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState<string>('');
+  const [companyId, setCompanyId] = useState('');
   const router = useRouter();
-  const { organization, subscription, quota } = useOrganization();
+  const { subscription, quota, companies, activeCompanyId } = useOrganization();
+  const defaultCompany =
+    companies.find((company) => company.isDefault) ?? companies[0] ?? null;
+
+  useEffect(() => {
+    if (activeCompanyId) {
+      setCompanyId(activeCompanyId);
+    }
+  }, [activeCompanyId]);
 
   const onDrop = useCallback((acceptedFiles: File[]) => {
     if (acceptedFiles.length > 0) {
@@ -48,6 +59,7 @@ export default function UploadInvoicePage() {
       // Create form data
       const formData = new FormData();
       formData.append('file', file);
+      if (companyId) formData.append('companyId', companyId);
 
       // Upload file
       const uploadResponse = await fetch('/api/invoices/upload', {
@@ -127,16 +139,16 @@ export default function UploadInvoicePage() {
       </div>
 
       {/* NIT missing banner */}
-      {organization && !organization.nit && (
+      {defaultCompany && !defaultCompany.nit && (
         <Card className="border-amber-200 bg-amber-50">
           <CardContent className="py-4">
             <p className="text-sm text-amber-800">
-              Tu empresa aún no tiene NIT configurado. Configúralo en{' '}
-              <Link href="/dashboard/settings" className="font-medium underline">
-                Configuración
+              Tu empresa principal aún no tiene NIT configurado. Configúralo en{' '}
+              <Link href="/dashboard/companies" className="font-medium underline">
+                Empresas
               </Link>{' '}
-              para no registrar como cuenta por pagar las facturas electrónicas que tú
-              emites.
+              para asignar automáticamente las facturas por NIT y no registrar como
+              cuenta por pagar las que tú emites.
             </p>
           </CardContent>
         </Card>
@@ -149,8 +161,15 @@ export default function UploadInvoicePage() {
             {quota.remaining <= 0 ? (
               <p className="text-sm text-red-700">
                 Has alcanzado el límite de <strong>{quota.limit} facturas</strong> de tu
-                plan en este período. Mejora tu plan o espera al siguiente período
-                para subir más.
+                plan en este período. Factura extra: $
+                {EXTRA_INVOICE_PRICE.toLocaleString('es-CO')} c/u o{' '}
+                <Link
+                  href="/dashboard/settings/billing"
+                  className="font-medium underline"
+                >
+                  mejora tu plan
+                </Link>
+                .
               </p>
             ) : (
               <p className="text-sm text-muted-foreground">
@@ -175,6 +194,39 @@ export default function UploadInvoicePage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {/* Empresa destino */}
+          <div className="space-y-2">
+            <Label htmlFor="companyId">Empresa</Label>
+            <select
+              id="companyId"
+              value={companyId}
+              onChange={(event) => setCompanyId(event.target.value)}
+              disabled={uploading}
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <option value="">Sin asignar (se asignará por NIT)</option>
+              {companies.map((company) => (
+                <option key={company.id} value={company.id}>
+                  {company.name}
+                  {company.nit ? ` — ${company.nit}` : ''}
+                </option>
+              ))}
+            </select>
+            {companies.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Aún no tienes empresas.{' '}
+                <Link href="/dashboard/companies" className="font-medium text-primary underline">
+                  Crea la primera
+                </Link>{' '}
+                para organizar tus facturas.
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Si no eliges una empresa, intentaremos asignarla por el NIT del cliente.
+              </p>
+            )}
+          </div>
+
           {/* Dropzone */}
           <div
             {...getRootProps()}

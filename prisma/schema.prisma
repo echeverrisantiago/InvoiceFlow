@@ -19,6 +19,8 @@ enum SubscriptionPlan {
   STARTER
   PRO
   BUSINESS
+  DESPACHO
+  DESPACHO_PRO
 }
 
 enum BillingInterval {
@@ -58,6 +60,18 @@ enum InvoiceSource {
   EMAIL
 }
 
+enum RoutingStatus {
+  ASSIGNED
+  UNASSIGNED
+  DISCARDED
+}
+
+enum RoutingSource {
+  NIT
+  MANUAL
+  NONE
+}
+
 // Models
 model User {
   id        String   @id @default(cuid())
@@ -78,6 +92,7 @@ model User {
   // Relations
   memberships       OrganizationMember[]
   uploadedInvoices  Invoice[]            @relation("InvoiceUploadedBy")
+  assignedInvoices  Invoice[]            @relation("InvoiceAssignedBy")
   termsAcceptances  TermsAcceptance[]
 
   @@index([authId])
@@ -96,12 +111,51 @@ model Organization {
 
   // Relations
   members       OrganizationMember[]
+  companies     Company[]
   invoices      Invoice[]
+  supplierRules SupplierCompanyRule[]
   subscription  Subscription?
   alertLogs     AlertLog[]
   emailAccounts EmailAccount[]
 
   @@map("organizations")
+}
+
+model Company {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  nit            String?
+  // Empresa principal del despacho (la que se creó a partir de la organización).
+  isDefault      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invoices     Invoice[]
+  supplierRules SupplierCompanyRule[]
+
+  @@unique([organizationId, nit])
+  @@index([organizationId])
+  @@index([organizationId, isDefault])
+  @@map("companies")
+}
+
+model SupplierCompanyRule {
+  id             String   @id @default(cuid())
+  organizationId String
+  supplierNit    String
+  companyId      String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  company      Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, supplierNit])
+  @@index([organizationId])
+  @@index([companyId])
+  @@map("supplier_company_rules")
 }
 
 model OrganizationMember {
@@ -152,6 +206,9 @@ model Invoice {
   // Extracted data
   supplier      String?
   supplierNit   String?
+  // Empresa que recibe la factura (AccountingCustomerParty en el XML DIAN).
+  customerName  String?
+  customerNit   String?
   issueDate     DateTime?
   dueDate       DateTime?
   subtotal      Float?
@@ -162,14 +219,28 @@ model Invoice {
   invoiceItems  Json?
   extractedData Json?   // Raw AI response
 
+  // Routing multi-empresa
+  companyId     String?
+  routingStatus RoutingStatus @default(UNASSIGNED)
+  routingSource RoutingSource @default(NONE)
+  // Auditoría básica de asignación manual.
+  assignedAt    DateTime?
+  assignedById  String?
+
   // Relations
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  company        Company?     @relation(fields: [companyId], references: [id], onDelete: SetNull)
   uploadedById   String?
   uploadedBy     User?        @relation("InvoiceUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+  assignedBy     User?        @relation("InvoiceAssignedBy", fields: [assignedById], references: [id], onDelete: SetNull)
   emailAccount   EmailAccount? @relation(fields: [emailAccountId], references: [id], onDelete: SetNull)
 
-@@index([organizationId])
+  @@index([organizationId])
+  @@index([companyId])
+  @@index([customerNit])
+  @@index([organizationId, routingStatus])
+  @@index([assignedById])
   @@index([emailAccountId])
   @@index([issueDate])
   @@index([dueDate])

@@ -99,7 +99,7 @@ export async function GET(request: NextRequest) {
           id: true,
           retryCount: true,
           organization: {
-            select: { nit: true, subscription: true },
+            select: { subscription: true },
           },
         },
         orderBy: { nextRetryAt: 'asc' },
@@ -122,10 +122,7 @@ export async function GET(request: NextRequest) {
       }
 
       try {
-        const outcome = await runInvoiceExtraction(
-          candidate.id,
-          candidate.organization.nit
-        );
+        const outcome = await runInvoiceExtraction(candidate.id);
         retries.push({ invoiceId: candidate.id, result: outcome.kind });
       } catch (error: unknown) {
         retries.push({

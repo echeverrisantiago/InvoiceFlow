@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import type { InvoiceLineItem } from '@/types';
 import { formatCurrency, formatDate, toDateInputValue } from '@/lib/utils';
 import { isZipFileName } from '@/lib/file-types';
+import { useOrganization } from '@/lib/organization-context';
 
 export type EditableInvoice = {
   id: string;
@@ -20,6 +21,17 @@ export type EditableInvoice = {
   updatedAt: string | Date;
   supplier: string | null;
   supplierNit: string | null;
+  customerName: string | null;
+  customerNit: string | null;
+  companyId: string | null;
+  company: { id: string; name: string } | null;
+  routingStatus: 'ASSIGNED' | 'UNASSIGNED' | 'DISCARDED';
+  routingSource: 'NIT' | 'MANUAL' | 'NONE';
+  assignedAt: string | Date | null;
+  assignedBy: {
+    name: string | null;
+    email: string;
+  } | null;
   issueDate: string | Date | null;
   dueDate: string | Date | null;
   subtotal: number | null;
@@ -48,12 +60,16 @@ function isPdf(fileName: string, fileUrl: string) {
 
 export function InvoiceDetailForm({ invoice }: { invoice: EditableInvoice }) {
   const router = useRouter();
+  const { companies } = useOrganization();
   const [loading, setLoading] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [items, setItems] = useState<InvoiceLineItem[]>(invoice.invoiceItems ?? []);
   const [form, setForm] = useState({
     supplier: invoice.supplier ?? '',
     supplierNit: invoice.supplierNit ?? '',
+    customerName: invoice.customerName ?? '',
+    customerNit: invoice.customerNit ?? '',
+    companyId: invoice.companyId ?? '',
     issueDate: toDateInputValue(invoice.issueDate),
     dueDate: toDateInputValue(invoice.dueDate),
     description: invoice.description ?? '',
@@ -342,6 +358,58 @@ export function InvoiceDetailForm({ invoice }: { invoice: EditableInvoice }) {
               <Input id="supplierNit" name="supplierNit" value={form.supplierNit} onChange={handleChange} />
             </div>
             <div className="space-y-2">
+              <Label htmlFor="customerName">Cliente (empresa que recibe)</Label>
+              <Input
+                id="customerName"
+                name="customerName"
+                value={form.customerName}
+                onChange={handleChange}
+                placeholder="Ej. Comercializadora La 70 S.A.S"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="customerNit">NIT del cliente</Label>
+              <Input
+                id="customerNit"
+                name="customerNit"
+                value={form.customerNit}
+                onChange={handleChange}
+                placeholder="900123456-7"
+                inputMode="numeric"
+              />
+            </div>
+            <div className="space-y-2 md:col-span-2">
+              <Label htmlFor="companyId">Empresa del despacho</Label>
+              <select
+                id="companyId"
+                name="companyId"
+                value={form.companyId}
+                onChange={handleChange}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                <option value="">Sin asignar</option>
+                {companies.map((company) => (
+                  <option key={company.id} value={company.id}>
+                    {company.name}
+                    {company.nit ? ` — ${company.nit}` : ''}
+                  </option>
+                ))}
+              </select>
+              {invoice.routingStatus === 'UNASSIGNED' && (
+                <p className="text-xs text-amber-700">
+                  Esta factura está sin asignar. Elige la empresa correcta para
+                  incluirla en sus cuentas por pagar.
+                </p>
+              )}
+              {invoice.routingStatus === 'DISCARDED' && (
+                <p className="text-xs text-muted-foreground">
+                  Esta factura fue emitida por una empresa del despacho y no
+                  cuenta como cuenta por pagar. Puedes asignarla manualmente si
+                  fue un error.
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
               <Label htmlFor="paymentStatus">Estado</Label>
               <select
                 id="paymentStatus"
@@ -562,6 +630,17 @@ export function InvoiceDetailForm({ invoice }: { invoice: EditableInvoice }) {
               <p className="text-muted-foreground">Origen de la factura</p>
               <p className="font-medium">{originLabel}</p>
             </div>
+            {invoice.assignedBy && (
+              <div>
+                <p className="text-muted-foreground">Asignada manualmente por</p>
+                <p className="font-medium">
+                  {invoice.assignedBy.name || invoice.assignedBy.email}
+                  {invoice.assignedAt
+                    ? ` · ${formatDate(invoice.assignedAt)}`
+                    : ''}
+                </p>
+              </div>
+            )}
             <div>
               <p className="text-muted-foreground">Archivo</p>
               <p className="font-medium break-all">{invoice.fileName}</p>

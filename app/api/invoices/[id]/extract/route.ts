@@ -52,7 +52,7 @@ export async function POST(
       );
     }
 
-    const outcome = await runInvoiceExtraction(id, context.organization.nit);
+    const outcome = await runInvoiceExtraction(id);
 
     switch (outcome.kind) {
       case 'extracted':

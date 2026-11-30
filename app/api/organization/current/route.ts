@@ -13,17 +13,29 @@ export async function GET() {
     );
   }
 
-  const [invoiceCount, quota] = await Promise.all([
+  const [invoiceCount, unassignedCount, quota] = await Promise.all([
     prisma.invoice.count({
-      where: { organizationId: context.organization.id },
+      where: {
+        organizationId: context.organization.id,
+        routingStatus: { not: 'DISCARDED' },
+      },
+    }),
+    prisma.invoice.count({
+      where: {
+        organizationId: context.organization.id,
+        routingStatus: 'UNASSIGNED',
+      },
     }),
     getInvoiceQuota(context.organization.id),
   ]);
 
   return NextResponse.json({
     organization: context.organization,
+    companies: context.companies,
+    activeCompanyId: context.activeCompanyId,
     subscription: context.subscription,
     invoiceCount,
+    unassignedCount,
     quota: {
       limit: quota.limit,
       used: quota.used,
@@ -60,6 +72,16 @@ export async function PATCH(request: NextRequest) {
       where: { id: context.organization.id },
       data: { nit },
       select: { id: true, name: true, nit: true },
+    });
+
+    // La empresa principal representa a la organización. Mantener su NIT
+    // sincronizado evita que el routing use un dato viejo.
+    await prisma.company.updateMany({
+      where: {
+        organizationId: context.organization.id,
+        isDefault: true,
+      },
+      data: { nit },
     });
 
     return NextResponse.json({ success: true, organization });

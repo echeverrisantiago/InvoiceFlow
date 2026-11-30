@@ -19,6 +19,7 @@ export function NavLink({
   name,
   icon,
   active,
+  badge,
   onboardingKey,
   onNavigate,
 }: {
@@ -26,6 +27,7 @@ export function NavLink({
   name: string;
   icon: LucideIcon;
   active: boolean;
+  badge?: number;
   onboardingKey?: string;
   onNavigate?: () => void;
 }) {
@@ -45,7 +47,18 @@ export function NavLink({
       `}
     >
       <NavIcon icon={icon} />
-      {name}
+      <span className="flex-1">{name}</span>
+      {badge !== undefined && badge > 0 && (
+        <span
+          className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+            active
+              ? 'bg-primary-foreground/20 text-primary-foreground'
+              : 'bg-amber-100 text-amber-800'
+          }`}
+        >
+          {badge > 99 ? '99+' : badge}
+        </span>
+      )}
     </Link>
   );
 }

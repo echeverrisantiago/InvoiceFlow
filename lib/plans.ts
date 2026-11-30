@@ -41,6 +41,9 @@ export async function getInvoiceQuota(
     where: {
       organizationId,
       createdAt: { gte: start, lte: end },
+      // Las facturas emitidas por una empresa del despacho se guardan con
+      // routingStatus DISCARDED, pero no consumen cuota del plan.
+      routingStatus: { not: 'DISCARDED' },
     },
   });
 
@@ -51,6 +54,37 @@ export async function getInvoiceQuota(
     remaining: Math.max(0, plan.maxInvoicesPerMonth - used),
     periodStart: start,
     periodEnd: end,
+  };
+}
+
+export interface CompanyQuota {
+  plan: PlanDefinition;
+  limit: number;
+  used: number;
+  remaining: number;
+  allowed: boolean;
+}
+
+/**
+ * Checks whether the organization can create another client company under
+ * its current plan.
+ */
+export async function getCompanyQuota(
+  organizationId: string
+): Promise<CompanyQuota> {
+  const subscription = await prisma.subscription.findUnique({
+    where: { organizationId },
+  });
+
+  const plan = getPlanDefinition(subscription?.plan);
+  const used = await prisma.company.count({ where: { organizationId } });
+
+  return {
+    plan,
+    limit: plan.maxCompanies,
+    used,
+    remaining: Math.max(0, plan.maxCompanies - used),
+    allowed: used < plan.maxCompanies,
   };
 }
 

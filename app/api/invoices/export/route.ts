@@ -44,6 +44,10 @@ export async function GET() {
     const invoices = await prisma.invoice.findMany({
       where: {
         organizationId: context.organization.id,
+        routingStatus: { not: 'DISCARDED' },
+        ...(context.activeCompanyId
+          ? { companyId: context.activeCompanyId }
+          : {}),
       },
       orderBy: {
         createdAt: 'desc',
@@ -51,6 +55,8 @@ export async function GET() {
       select: {
         supplier: true,
         supplierNit: true,
+        customerName: true,
+        customerNit: true,
         issueDate: true,
         dueDate: true,
         subtotal: true,
@@ -60,10 +66,14 @@ export async function GET() {
         status: true,
         paymentStatus: true,
         createdAt: true,
+        company: { select: { name: true } },
       },
     });
 
     const rows = invoices.map((inv) => ({
+      Empresa: inv.company?.name || 'Sin asignar',
+      Cliente: inv.customerName || '-',
+      'NIT Cliente': inv.customerNit || '-',
       Proveedor: inv.supplier || '-',
       NIT: inv.supplierNit || '-',
       'Fecha Emisión': formatDate(inv.issueDate),
@@ -80,6 +90,9 @@ export async function GET() {
     const worksheet = XLSX.utils.json_to_sheet(rows);
 
     const colWidths = [
+      { wch: 28 },
+      { wch: 28 },
+      { wch: 18 },
       { wch: 30 },
       { wch: 18 },
       { wch: 16 },

@@ -174,6 +174,14 @@ export async function POST(request: NextRequest) {
         },
       });
 
+      await tx.company.create({
+        data: {
+          organizationId: organization.id,
+          name: organizationName,
+          isDefault: true,
+        },
+      });
+
       await tx.organizationMember.create({
         data: {
           userId: user.id,

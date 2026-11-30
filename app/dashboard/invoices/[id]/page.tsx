@@ -20,6 +20,8 @@ async function getInvoice(invoiceId: string, organizationId: string) {
         },
       },
       emailAccount: true,
+      company: { select: { id: true, name: true } },
+      assignedBy: { select: { name: true, email: true } },
     },
   });
 }

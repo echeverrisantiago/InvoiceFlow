@@ -49,6 +49,16 @@ export async function POST(request: NextRequest) {
         },
       });
 
+      // Empresa principal del despacho. Se usa como destino por defecto de las
+      // facturas y para el NIT de la organización.
+      await tx.company.create({
+        data: {
+          organizationId: organization.id,
+          name: organizationName,
+          isDefault: true,
+        },
+      });
+
       // Add user as admin member
       await tx.organizationMember.create({
         data: {

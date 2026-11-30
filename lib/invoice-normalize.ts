@@ -77,5 +77,14 @@ export function normalizeInvoiceData<T extends Partial<InvoiceData>>(data: T): T
   );
   if (supplierNit !== undefined) result.supplierNit = supplierNit;
 
+  const customerNit = normalizeNit(
+    (data as Record<string, unknown>).customerNit
+  );
+  if (customerNit !== undefined) result.customerNit = customerNit;
+
+  const customerName =
+    typeof data.customerName === 'string' ? data.customerName.trim() : undefined;
+  if (customerName) result.customerName = customerName;
+
   return result as T;
 }

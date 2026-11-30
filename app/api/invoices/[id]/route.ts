@@ -37,6 +37,11 @@ export async function PATCH(
         subtotal: true,
         iva: true,
         status: true,
+        companyId: true,
+        routingStatus: true,
+        routingSource: true,
+        assignedAt: true,
+        assignedById: true,
       },
     });
 
@@ -45,6 +50,61 @@ export async function PATCH(
         { error: 'Factura no encontrada' },
         { status: 404 }
       );
+    }
+
+    // La empresa solo se actualiza si el cliente envía el campo. Así otros
+    // consumidores del PATCH no desasignan la factura sin querer.
+    const hasCompanyField = Object.prototype.hasOwnProperty.call(
+      body,
+      'companyId'
+    );
+    let companyId = invoice.companyId;
+    let routingStatus = invoice.routingStatus;
+    let routingSource = invoice.routingSource;
+    let assignedAt = invoice.assignedAt;
+    let assignedById = invoice.assignedById;
+
+    if (hasCompanyField) {
+      const rawCompanyId =
+        typeof body.companyId === 'string' && body.companyId.trim()
+          ? body.companyId.trim()
+          : null;
+
+      // Solo tocamos routing/auditoría si la empresa cambió de verdad. Si el
+      // usuario edita otro campo, la asignación automática por NIT se conserva
+      // y no se cuenta como manual en las métricas.
+      if (rawCompanyId !== invoice.companyId) {
+        if (rawCompanyId) {
+          const company = await prisma.company.findFirst({
+            where: {
+              id: rawCompanyId,
+              organizationId: context.organization.id,
+            },
+            select: { id: true },
+          });
+
+          if (!company) {
+            return NextResponse.json(
+              { error: 'Empresa no encontrada' },
+              { status: 400 }
+            );
+          }
+
+          companyId = company.id;
+          routingStatus = 'ASSIGNED';
+          routingSource = 'MANUAL';
+          assignedAt = new Date();
+          assignedById = context.user.id;
+        } else {
+          companyId = null;
+          routingStatus =
+            invoice.routingStatus === 'DISCARDED' ? 'DISCARDED' : 'UNASSIGNED';
+          routingSource =
+            invoice.routingStatus === 'DISCARDED' ? 'NIT' : 'NONE';
+          assignedAt = null;
+          assignedById = null;
+        }
+      }
     }
 
     const invoiceItems = normalizeInvoiceItems(body.invoiceItems);
@@ -86,6 +146,12 @@ export async function PATCH(
       data: {
         supplier: body.supplier || null,
         supplierNit: body.supplierNit || null,
+        ...(body.customerName !== undefined
+          ? { customerName: body.customerName || null }
+          : {}),
+        ...(body.customerNit !== undefined
+          ? { customerNit: body.customerNit || null }
+          : {}),
         issueDate: body.issueDate ? new Date(body.issueDate) : null,
         dueDate: body.dueDate ? new Date(body.dueDate) : null,
         subtotal,
@@ -95,6 +161,7 @@ export async function PATCH(
         internalNotes: body.internalNotes || null,
         invoiceItems: invoiceItems as unknown as Prisma.InputJsonValue,
         paymentStatus: body.paymentStatus,
+        ...(hasCompanyField ? { companyId, routingStatus, routingSource, assignedAt, assignedById } : {}),
         ...(manuallyCompleted
           ? { status: 'EXTRACTED' as const, retryCount: 0, nextRetryAt: null }
           : {}),

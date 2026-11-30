@@ -128,6 +128,8 @@ const EXTRACTION_PROMPT = `Eres un asistente experto en extraer información de 
   "documentType": "FACTURA",
   "supplier": "Nombre del proveedor/emisor",
   "supplierNit": "NIT del proveedor (solo números y dígito de verificación)",
+  "customerName": "Nombre de la empresa que recibe la factura (cliente)",
+  "customerNit": "NIT de la empresa que recibe la factura (cliente)",
   "issueDate": "Fecha de emisión (formato ISO: YYYY-MM-DD)",
   "dueDate": "Fecha de vencimiento (formato ISO: YYYY-MM-DD)",
   "subtotal": 0,
@@ -161,6 +163,7 @@ IMPORTANTE (solo si es factura):
 - Si no encuentras la fecha de vencimiento, calcula 30 días después de la fecha de emisión
 - Montos deben ser números sin puntos, comas ni símbolos (ej: 150000 no 150.000)
 - NIT debe incluir dígito de verificación si está disponible
+- En una factura recibida, "customerNit" es el NIT de la empresa que la recibe (tu empresa o despacho), no el del proveedor. Búscalo aunque esté en el encabezado o en los datos del adquiriente.
 - Si falta algún dato, usa null
 - Si hay varios productos o servicios, agrégalos en "items"
 - Si una línea no tiene cantidad (saldo anterior, cuota, ajuste), usa "quantity": 1 y "unitPrice" igual al total de la línea

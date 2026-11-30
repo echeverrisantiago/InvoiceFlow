@@ -38,3 +38,6 @@ next-env.d.ts
 
 # prisma
 /prisma/migrations
+
+# reporte real del piloto (puede contener datos de clientes)
+docs/validacion/piloto-e7-report.md

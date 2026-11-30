@@ -1,8 +1,10 @@
+import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { prisma } from '@/lib/prisma';
 import { NextResponse } from 'next/server';
 import { cache } from 'react';
 import { graceEndsAt, isSubscriptionActive } from '@/lib/subscription-status';
+import { resolveActiveCompany } from '@/lib/company-context';
 
 export interface TenantSubscription {
   status: string;
@@ -21,6 +23,13 @@ export interface TenantSubscription {
   hasMercadoPagoSubscription: boolean;
 }
 
+export interface TenantCompany {
+  id: string;
+  name: string;
+  nit: string | null;
+  isDefault: boolean;
+}
+
 export interface TenantContext {
   user: {
     id: string;
@@ -34,6 +43,10 @@ export interface TenantContext {
     nit: string | null;
     role: 'ADMIN' | 'MEMBER';
   };
+  companies: TenantCompany[];
+  /** null = "Todas las empresas". */
+  activeCompanyId: string | null;
+  activeCompany: TenantCompany | null;
   subscription: TenantSubscription;
 }
 
@@ -80,9 +93,20 @@ export const getTenantContext = cache(async (): Promise<TenantContext | null> =>
 
   const membership = user.memberships[0];
 
-  const subscription = await prisma.subscription.findUnique({
-    where: { organizationId: membership.organization.id },
-  });
+  const [subscription, companies] = await Promise.all([
+    prisma.subscription.findUnique({
+      where: { organizationId: membership.organization.id },
+    }),
+    prisma.company.findMany({
+      where: { organizationId: membership.organization.id },
+      select: { id: true, name: true, nit: true, isDefault: true },
+      orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
+    }),
+  ]);
+
+  const cookieStore = await cookies();
+  const rawActiveCompanyId = cookieStore.get('active_company_id')?.value;
+  const activeCompany = resolveActiveCompany(companies, rawActiveCompanyId);
 
   const now = new Date();
   const isTrial = subscription?.status === 'TRIALING';
@@ -103,6 +127,9 @@ export const getTenantContext = cache(async (): Promise<TenantContext | null> =>
       nit: membership.organization.nit,
       role: membership.role,
     },
+    companies,
+    activeCompanyId: activeCompany?.id ?? null,
+    activeCompany,
     subscription: {
       status: subscription?.status ?? 'NONE',
       plan: subscription?.plan ?? 'STARTER',

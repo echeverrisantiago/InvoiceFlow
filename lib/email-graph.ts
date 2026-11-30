@@ -1,6 +1,7 @@
 import { nanoid } from 'nanoid';
 import { prisma } from '@/lib/prisma';
 import { getInvoiceQuota } from '@/lib/plans';
+import { EXTRA_INVOICE_PRICE } from '@/types';
 import {
   getAccessTokenForOAuth,
   forceRefreshAccessToken,
@@ -11,6 +12,7 @@ import {
 } from '@/lib/email-file';
 import { listGraphMessages, getGraphMessage, GraphApiError } from '@/lib/graph';
 import { storeInvoiceFromAttachment } from '@/lib/email-processing';
+import { getRoutingData } from '@/lib/company-routing';
 import type { FetchEmailsResult } from '@/lib/email-sync';
 
 const MAX_EMAILS_PER_RUN = 50;
@@ -74,11 +76,9 @@ export async function fetchNewGraphEmails(
     }
   };
 
-  const organization = await prisma.organization.findUnique({
-    where: { id: config.organizationId },
-    select: { nit: true },
-  });
-  const organizationNit = organization?.nit ?? null;
+  const { companies, supplierRules } = await getRoutingData(
+    config.organizationId
+  );
 
   const quota = await getInvoiceQuota(config.organizationId);
   let remainingQuota = quota.remaining;
@@ -88,7 +88,7 @@ export async function fetchNewGraphEmails(
       processed: 0,
       skipped: 0,
       errors: [
-        `Límite de ${quota.limit} facturas/mes del plan ${quota.plan.name} alcanzado; no se importaron correos.`,
+        `Límite de ${quota.limit} facturas/mes del plan ${quota.plan.name} alcanzado; no se importaron correos. Factura extra: $${EXTRA_INVOICE_PRICE.toLocaleString('es-CO')} c/u.`,
       ],
     };
   }
@@ -177,7 +177,8 @@ export async function fetchNewGraphEmails(
 
             const outcome = await storeInvoiceFromAttachment({
               config,
-              organizationNit,
+              companies,
+              supplierRules,
               buffer: attachment.content,
               mimeType,
               fileName,

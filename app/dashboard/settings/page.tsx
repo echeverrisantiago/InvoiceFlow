@@ -3,29 +3,31 @@ import { prisma } from '@/lib/prisma';
 import { redirect } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Cloud, Mail } from 'lucide-react';
+import { Cloud, Mail, Building2 } from 'lucide-react';
 import { EmailAccountsForm } from '@/components/email-accounts-form';
 import { OrganizationNitForm } from '@/components/organization-nit-form';
 import { getPlanDefinition } from '@/types';
 import Link from 'next/link';
 
 async function getSettings(organizationId: string) {
-  const [organization, subscription, emailAccounts] = await Promise.all([
-    prisma.organization.findUnique({
-      where: { id: organizationId },
-      select: {
-        name: true,
-        nit: true,
-      },
-    }),
-    prisma.subscription.findUnique({
-      where: { organizationId },
-    }),
-    prisma.emailAccount.findMany({
-      where: { organizationId },
-      select: { id: true, provider: true, email: true },
-    }),
-  ]);
+  const [organization, subscription, emailAccounts, companiesCount] =
+    await Promise.all([
+      prisma.organization.findUnique({
+        where: { id: organizationId },
+        select: {
+          name: true,
+          nit: true,
+        },
+      }),
+      prisma.subscription.findUnique({
+        where: { organizationId },
+      }),
+      prisma.emailAccount.findMany({
+        where: { organizationId },
+        select: { id: true, provider: true, email: true },
+      }),
+      prisma.company.count({ where: { organizationId } }),
+    ]);
 
   const gmailAccount = emailAccounts.find(a => a.provider === 'GMAIL');
   const outlookAccount = emailAccounts.find(a => a.provider === 'OUTLOOK');
@@ -35,6 +37,7 @@ async function getSettings(organizationId: string) {
     subscription,
     plan: getPlanDefinition(subscription?.plan),
     emailAccounts,
+    companiesCount,
     hasGmail: emailAccounts.some(a => a.provider === 'GMAIL'),
     hasOutlook: emailAccounts.some(a => a.provider === 'OUTLOOK'),
     activeProvider: gmailAccount ? 'gmail' : outlookAccount ? 'outlook' : null,
@@ -53,7 +56,7 @@ export default async function SettingsPage({
     redirect('/login');
   }
 
-  const { organization, subscription, plan, hasGmail, hasOutlook, activeProvider } = await getSettings(
+  const { organization, subscription, plan, hasGmail, hasOutlook, activeProvider, companiesCount } = await getSettings(
     context.organization.id
   );
   const sp = await searchParams;
@@ -120,7 +123,8 @@ export default async function SettingsPage({
         <CardHeader>
           <CardTitle>Datos de facturación</CardTitle>
           <CardDescription>
-            El NIT permite distinguir las facturas que recibes de las que emites.
+            El NIT de la empresa principal permite distinguir las facturas que
+            recibes de las que emites.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -134,6 +138,30 @@ export default async function SettingsPage({
             initialNit={organization?.nit ?? null}
             isAdmin={isAdmin(context)}
           />
+        </CardContent>
+      </Card>
+
+      {/* Companies */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <Building2 className="h-5 w-5 text-muted-foreground" />
+            <div>
+              <CardTitle>Empresas</CardTitle>
+              <CardDescription>
+                Empresas cliente que puedes administrar desde un solo correo.
+              </CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            {companiesCount} de {plan.maxCompanies} empresa(s) del plan {plan.name}.
+            Las facturas se asignan por el NIT de la empresa que las recibe.
+          </p>
+          <Button asChild variant="outline">
+            <Link href="/dashboard/companies">Administrar empresas</Link>
+          </Button>
         </CardContent>
       </Card>
 

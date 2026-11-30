@@ -10,6 +10,7 @@ import { TrialEndingModal } from '@/components/trial-ending-modal';
 import { PaymentFailedBanner } from '@/components/payment-failed-banner';
 import { EmailReconnectBanner } from '@/components/email-reconnect-banner';
 import { LegalReacceptBanner } from '@/components/legal-reaccept-banner';
+import { CompanySwitcher } from '@/components/company-switcher';
 import { NavLink } from '@/components/nav-link';
 import { TopProgress } from '@/components/top-progress';
 import { Button } from '@/components/ui/button';
@@ -17,11 +18,14 @@ import {
   LayoutDashboard,
   FileText,
   Settings,
+  Building2,
+  Inbox,
   LogOut,
   Menu,
   X,
   Sun,
   Moon,
+  type LucideIcon,
 } from 'lucide-react';
 
 function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
@@ -30,7 +34,7 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const supabase = createClient();
-  const { organization, subscription, loading } = useOrganization();
+  const { subscription, loading, unassignedCount } = useOrganization();
   const { theme, setTheme } = useTheme();
 
   useEffect(() => {
@@ -69,9 +73,21 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
     router.push('/login');
   };
 
-  const navigation = [
+  const navigation: {
+    name: string;
+    href: string;
+    icon: LucideIcon;
+    badge?: number;
+  }[] = [
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
     { name: 'Facturas', href: '/dashboard/invoices', icon: FileText },
+    {
+      name: 'Sin asignar',
+      href: '/dashboard/invoices/unassigned',
+      icon: Inbox,
+      badge: unassignedCount,
+    },
+    { name: 'Empresas', href: '/dashboard/companies', icon: Building2 },
     { name: 'Configuración', href: '/dashboard/settings', icon: Settings },
   ];
 
@@ -113,7 +129,11 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
 
           <nav className="flex-1 space-y-1 px-3 py-4">
                 {navigation.map((item) => {
-                  const isActive = pathname === item.href;
+                  const isActive =
+                    item.href === '/dashboard'
+                      ? pathname === '/dashboard'
+                      : pathname === item.href ||
+                        pathname.startsWith(`${item.href}/`);
                   const onboardingKey =
                     item.name === 'Facturas'
                       ? 'sidebar-facturas'
@@ -127,6 +147,7 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
                       name={item.name}
                       icon={item.icon}
                       active={isActive}
+                      badge={item.badge}
                       onboardingKey={onboardingKey}
                       onNavigate={() => setSidebarOpen(false)}
                     />
@@ -135,11 +156,7 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
           </nav>
 
           <div className="border-t p-4">
-            <div className="mb-3 rounded-lg bg-muted px-3 py-2">
-              <p className="text-sm font-medium truncate">
-                {organization?.name ?? '...'}
-              </p>
-            </div>
+            <CompanySwitcher />
             <Button
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
               variant="outline"

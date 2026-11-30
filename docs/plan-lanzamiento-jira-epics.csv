@@ -1,0 +1,8 @@
+﻿"Issue Type","Summary","Description","Priority","Story Points","Epic Link","Labels"
+"Epic","E0 - Fundaciones","Preparar Jira, ICP, pricing, encuesta y ads.","Highest","","","foundation"
+"Epic","E1 - Validación de mercado","Confirmar dolor, segmento, precio y estrategia de ingesta.","Highest","","","validation"
+"Epic","E2 - Pilotos con clientes reales","3-5 clientes usando la app con facturas reales.","Highest","","","pilot"
+"Epic","E3 - Producto listo para producción","Cerrar brechas técnicas, legales y operativas.","Highest","","","product"
+"Epic","E4 - Lanzamiento y oferta","Landing, precios, casos, ads y referidos.","High","","","launch"
+"Epic","E5 - Adquisición y crecimiento","Conseguir y retener los primeros 10-20 clientes.","High","","","growth"
+"Epic","E6 - Operación y soporte","Operar el SaaS con SLA, KB y runbooks.","Medium","","","ops"

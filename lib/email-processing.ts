@@ -2,7 +2,11 @@ import { prisma } from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import { nanoid } from 'nanoid';
 import { withTimeout, type EmailAccountConfig } from '@/lib/email-file';
-import { isInvoiceIssuedByOrganization } from '@/lib/electronic-invoice';
+import {
+  resolveCompanyForInvoice,
+  type RoutingCompany,
+  type SupplierRoutingRule,
+} from '@/lib/company-routing';
 import { registerExtractionFailure } from '@/lib/extraction-retry';
 
 export type AttachmentOutcome = 'processed' | 'skipped' | 'duplicate';
@@ -11,17 +15,21 @@ export type AttachmentOutcome = 'processed' | 'skipped' | 'duplicate';
  * Procesa un adjunto de correo: extrae los datos con IA y crea la factura.
  *
  * Compartido por la lectura de Gmail (Gmail API) y de Outlook (Microsoft Graph).
+ * La empresa se resuelve por el NIT del cliente (AccountingCustomerParty); si
+ * no hay coincidencia, la factura queda en la bandeja "Sin asignar".
  */
 export async function storeInvoiceFromAttachment({
   config,
-  organizationNit,
+  companies,
+  supplierRules = [],
   buffer,
   mimeType,
   fileName,
   messageId,
 }: {
   config: EmailAccountConfig;
-  organizationNit: string | null;
+  companies: RoutingCompany[];
+  supplierRules?: SupplierRoutingRule[];
   buffer: Buffer;
   mimeType: string;
   fileName: string;
@@ -50,16 +58,6 @@ export async function storeInvoiceFromAttachment({
     'extractInvoiceData'
   );
 
-  // Skip invoices the organization emitted itself (only for DIAN XML).
-  if (
-    extraction.success &&
-    extraction.data &&
-    extraction.source === 'XML' &&
-    isInvoiceIssuedByOrganization(extraction.data, organizationNit)
-  ) {
-    return 'skipped';
-  }
-
   // El modelo determinó que el documento no es una factura (publicidad,
   // extracto bancario, logo...): no se registra nada.
   if (extraction.isInvoice === false) {
@@ -83,6 +81,8 @@ export async function storeInvoiceFromAttachment({
         emailAccountEmail: config.email,
         messageId,
         attachmentFilename: fileName,
+        routingStatus: 'UNASSIGNED',
+        routingSource: 'NONE',
       },
     });
   } catch (createError) {
@@ -97,11 +97,21 @@ export async function storeInvoiceFromAttachment({
   }
 
   if (extraction.success && extraction.data) {
+    const routing = resolveCompanyForInvoice(
+      extraction.data,
+      companies,
+      supplierRules
+    );
+    const discarded = routing.status === 'DISCARDED';
+    const companyId = routing.status === 'ASSIGNED' ? routing.companyId : null;
+
     await prisma.invoice.update({
       where: { id: invoice.id },
       data: {
         supplier: extraction.data.supplier,
         supplierNit: extraction.data.supplierNit,
+        customerName: extraction.data.customerName ?? null,
+        customerNit: extraction.data.customerNit ?? null,
         issueDate: new Date(extraction.data.issueDate),
         dueDate: new Date(extraction.data.dueDate),
         subtotal: extraction.data.subtotal,
@@ -115,17 +125,25 @@ export async function storeInvoiceFromAttachment({
           new Date(extraction.data.dueDate) < new Date(new Date().setHours(0, 0, 0, 0))
             ? 'OVERDUE'
             : 'PENDING',
+        companyId,
+        routingStatus: discarded ? 'DISCARDED' : routing.status,
+        routingSource:
+          discarded || routing.status === 'ASSIGNED' ? 'NIT' : 'NONE',
       },
     });
-  } else {
-    await registerExtractionFailure({
-      invoiceId: invoice.id,
-      retryable: Boolean(extraction.retryable),
-      retryCount: 0,
-      rawResponse: extraction.rawResponse ?? { error: extraction.error },
-    });
+
+    // Una factura emitida por una empresa del despacho se guarda como
+    // DISCARDED para no volver a procesarla, pero no cuenta como cuenta por
+    // pagar ni consume cuota.
+    return discarded ? 'skipped' : 'processed';
   }
+
+  await registerExtractionFailure({
+    invoiceId: invoice.id,
+    retryable: Boolean(extraction.retryable),
+    retryCount: 0,
+    rawResponse: extraction.rawResponse ?? { error: extraction.error },
+  });
 
   return 'processed';
 }
-

@@ -2,7 +2,11 @@ import { prisma } from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import { extractInvoiceData } from '@/lib/ia';
 import { getInvoiceFileFromEmail } from '@/lib/email-file';
-import { isInvoiceIssuedByOrganization } from '@/lib/electronic-invoice';
+import { nitsMatch } from '@/lib/electronic-invoice';
+import {
+  getRoutingData,
+  resolveCompanyForInvoice,
+} from '@/lib/company-routing';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { resolveInvoiceStoragePath } from '@/lib/invoice-storage';
 import { registerExtractionFailure } from '@/lib/extraction-retry';
@@ -59,8 +63,7 @@ export type InvoiceExtractionOutcome =
  * y por el cron de reintentos.
  */
 export async function runInvoiceExtraction(
-  invoiceId: string,
-  organizationNit: string | null
+  invoiceId: string
 ): Promise<InvoiceExtractionOutcome> {
   const invoice = await prisma.invoice.findUnique({ where: { id: invoiceId } });
   if (!invoice) {
@@ -158,23 +161,52 @@ export async function runInvoiceExtraction(
     return { kind: 'failed', error };
   }
 
-  // Discard invoices the organization emitted itself (only for DIAN XML).
-  if (
-    extraction.source === 'XML' &&
-    isInvoiceIssuedByOrganization(extraction.data, organizationNit)
-  ) {
-    await discardInvoice({
-      id: invoice.id,
-      filePath: invoice.filePath,
-      fileUrl: invoice.fileUrl,
-      source: invoice.source,
-    });
+  const { companies, supplierRules } = await getRoutingData(
+    invoice.organizationId
+  );
 
-    return {
-      kind: 'discarded',
-      message:
-        'Esta factura fue emitida por tu empresa, por lo que no se registró como cuenta por pagar.',
-    };
+  let companyId = invoice.companyId;
+  let routingStatus: 'ASSIGNED' | 'UNASSIGNED' | 'DISCARDED' = companyId
+    ? 'ASSIGNED'
+    : 'UNASSIGNED';
+  let routingSource: 'NIT' | 'MANUAL' | 'NONE' = companyId
+    ? 'MANUAL'
+    : 'NONE';
+
+  if (companyId) {
+    // El usuario ya eligió una empresa (carga manual). Si la factura fue
+    // emitida por esa misma empresa, no es una cuenta por pagar del despacho:
+    // se descarta aunque el cliente también coincida (factura emitida a sí
+    // misma). Si la empresa elegida es la receptora, se conserva.
+    const selectedCompany = companies.find(
+      (company) => company.id === companyId
+    );
+    if (
+      selectedCompany &&
+      nitsMatch(extraction.data.supplierNit, selectedCompany.nit)
+    ) {
+      companyId = null;
+      routingStatus = 'DISCARDED';
+      routingSource = 'NIT';
+    }
+  } else {
+    const routing = resolveCompanyForInvoice(
+      extraction.data,
+      companies,
+      supplierRules
+    );
+
+    if (routing.status === 'DISCARDED') {
+      routingStatus = 'DISCARDED';
+      routingSource = 'NIT';
+    } else if (routing.status === 'ASSIGNED') {
+      companyId = routing.companyId;
+      routingStatus = 'ASSIGNED';
+      routingSource = 'NIT';
+    } else {
+      routingStatus = 'UNASSIGNED';
+      routingSource = 'NONE';
+    }
   }
 
   await prisma.invoice.update({
@@ -182,6 +214,8 @@ export async function runInvoiceExtraction(
     data: {
       supplier: extraction.data.supplier,
       supplierNit: extraction.data.supplierNit,
+      customerName: extraction.data.customerName ?? null,
+      customerNit: extraction.data.customerNit ?? null,
       issueDate: new Date(extraction.data.issueDate),
       dueDate: new Date(extraction.data.dueDate),
       subtotal: extraction.data.subtotal,
@@ -194,10 +228,21 @@ export async function runInvoiceExtraction(
       paymentStatus: getPaymentStatusFromDueDate(
         new Date(extraction.data.dueDate)
       ),
+      companyId,
+      routingStatus,
+      routingSource,
       retryCount: 0,
       nextRetryAt: null,
     },
   });
+
+  if (routingStatus === 'DISCARDED') {
+    return {
+      kind: 'discarded',
+      message:
+        'Esta factura fue emitida por una empresa del despacho, por lo que no se registró como cuenta por pagar.',
+    };
+  }
 
   return { kind: 'extracted', data: extraction.data };
 }
