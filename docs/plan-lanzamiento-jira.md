@@ -86,7 +86,7 @@ Si tu Jira no tiene `Story Points`, usa `Original Estimate` o elimina la columna
   - **Hecho:** tabla de precios; qué incluye cada plan; límites; hipótesis de ARPU; decisión de IVA incluido o adicional.
 
 - [ ] **EF-004 · Task · High · 2 SP**
-  - **Qué:** definir presupuesto de ads (500-800k COP), CPL máximo, número de entrevistas y criterios go/no-go.
+  - **Qué:** definir presupuesto de ads (500k COP tope máximo), CPL máximo, número de entrevistas y criterios go/no-go.
   - **Hecho:** presupuesto; umbral de CPL; 8-10 entrevistas; 3-5 pilotos; criterios escritos.
 
 - [ ] **EF-005 · Task · High · 5 SP**

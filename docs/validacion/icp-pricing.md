@@ -76,7 +76,7 @@ Sin esto, la promesa central para contadores no se cumple. Se debe resolver ante
 
 ## 4. Presupuesto y reglas de corte
 
-- **Presupuesto de validación:** 500.000-800.000 COP.
+- **Presupuesto de validación:** 500.000 COP (tope máximo, no más).
 - **CPL máximo:** 20.000-30.000 COP por respuesta calificada.
 - **Entrevistas:** 8-10.
 - **Pilotos:** 3-5.

@@ -84,7 +84,7 @@ Mínimo viable:
 
 ## 7. Presupuesto y reglas de corte (KAN-14)
 
-- **Presupuesto total de validación:** 500.000–800.000 COP.
+- **Presupuesto total de validación:** 500.000 COP (tope máximo, no más).
 - **Presupuesto diario:** 30.000–50.000 COP por 7 días.
 - **CPL máximo:** 20.000–30.000 COP por respuesta calificada.
 - **Meta:** 10 respuestas, 3 llamadas agendadas, 1 piloto.
