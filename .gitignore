@@ -41,3 +41,6 @@ next-env.d.ts
 
 # reporte real del piloto (puede contener datos de clientes)
 docs/validacion/piloto-e7-report.md
+
+# backups de demos/pilotos (datos reales)
+/backups
