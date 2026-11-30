@@ -82,7 +82,17 @@ Mínimo viable:
 - No pidas testimonios (KAN-34) ni cobres (KAN-35) todavía.
 - No toques producción/lanzamiento (KAN-36 a KAN-78).
 
-## 7. Regla simple
+## 7. Presupuesto y reglas de corte (KAN-14)
+
+- **Presupuesto total de validación:** 500.000–800.000 COP.
+- **Presupuesto diario:** 30.000–50.000 COP por 7 días.
+- **CPL máximo:** 20.000–30.000 COP por respuesta calificada.
+- **Meta:** 10 respuestas, 3 llamadas agendadas, 1 piloto.
+- **Regla de corte:** si un canal no genera 3 llamadas agendadas en 7 días,
+  se pausa y se cambia el ángulo. No meter más plata al mismo anuncio.
+- **No escalar** ads masivos hasta tener 2 testimonios y checkout E2E aprobado.
+
+## 8. Regla simple
 
 **Pauta + encuesta = conseguir contadores.**
 **KAN-89 = 1 contador + 3–5 empresas + 10–15 facturas + 1 llamada.**
